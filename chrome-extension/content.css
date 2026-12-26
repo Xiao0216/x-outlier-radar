@@ -1,0 +1,247 @@
+/* X 低粉爆赞捕手 (X Outlier Radar) — Native X Action Pills & Toast */
+
+.xor-btn-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+  flex-shrink: 0;
+}
+
+.xor-topic-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(217, 119, 6, 0.34);
+  background: rgba(245, 158, 11, 0.1);
+  color: #b45309;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.xor-topic-btn:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(217, 119, 6, 0.56);
+  color: #92400e;
+}
+
+.xor-topic-btn:active {
+  transform: scale(0.96);
+}
+
+.xor-topic-btn.is-loading {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.xor-topic-btn.is-hit {
+  background: rgba(234, 88, 12, 0.18);
+  border-color: rgba(234, 88, 12, 0.58);
+  color: #c2410c;
+}
+
+.xor-topic-btn.is-saved {
+  background: rgba(21, 128, 61, 0.15);
+  border-color: rgba(21, 128, 61, 0.48);
+  color: #15803d;
+}
+
+.xor-profile-scan-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 14px;
+  margin-right: 8px;
+  margin-bottom: 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(234, 88, 12, 0.1));
+  color: #b45309;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+
+.xor-profile-scan-btn:hover {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(234, 88, 12, 0.2));
+  border-color: rgba(217, 119, 6, 0.75);
+}
+
+.xor-profile-scan-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 24px;
+  z-index: 2147483000;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 9999px;
+  border: 1px solid rgba(245, 158, 11, 0.58);
+  background: rgba(15, 23, 42, 0.94);
+  color: #fbbf24;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.xor-page-toast {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 2147483647;
+  max-width: min(420px, calc(100vw - 36px));
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1c1917;
+  border: 1px solid rgba(28, 25, 23, 0.12);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  font-size: 13px;
+  line-height: 1.48;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.xor-page-toast.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.xor-page-toast.is-hit {
+  background: linear-gradient(135deg, #fffbeb, #fff7ed);
+  border-color: rgba(234, 88, 12, 0.45);
+  color: #7c2d12;
+}
+
+.xor-page-toast.is-saved {
+  background: #f0fdf4;
+  border-color: rgba(21, 128, 61, 0.35);
+  color: #14532d;
+}
+
+.xor-page-toast.is-error {
+  background: #fef2f2;
+  border-color: rgba(185, 28, 28, 0.35);
+  color: #991b1b;
+}
+
+.xor-page-toast-body {
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.xor-page-toast-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.xor-page-toast-link {
+  color: #d97706;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.xor-page-toast-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.6;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* Dark / Dim X Themes */
+html[data-xor-theme="dark"] .xor-topic-btn {
+  border-color: rgba(251, 191, 36, 0.36);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+}
+
+html[data-xor-theme="dark"] .xor-topic-btn:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.26);
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fef3c7;
+}
+
+html[data-xor-theme="dark"] .xor-topic-btn.is-hit {
+  background: rgba(249, 115, 22, 0.28);
+  border-color: rgba(251, 146, 60, 0.68);
+  color: #fed7aa;
+}
+
+html[data-xor-theme="dark"] .xor-topic-btn.is-saved {
+  background: rgba(74, 222, 128, 0.2);
+  border-color: rgba(74, 222, 128, 0.5);
+  color: #86efac;
+}
+
+html[data-xor-theme="dark"] .xor-profile-scan-btn {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(234, 88, 12, 0.14));
+  color: #fde68a;
+}
+
+html[data-xor-theme="dark"] .xor-page-toast {
+  background: #111827;
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-xor-theme="dark"] .xor-page-toast.is-hit {
+  background: linear-gradient(135deg, #271a0c, #2b150c);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fef3c7;
+}
+
+html[data-xor-theme="dark"] .xor-page-toast.is-saved {
+  background: #0d2418;
+  border-color: rgba(74, 222, 128, 0.4);
+  color: #dcfce7;
+}
+
+html[data-xor-theme="dark"] .xor-page-toast.is-error {
+  background: #2b1215;
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fecaca;
+}
+
+html[data-xor-theme="dark"] .xor-page-toast-link {
+  color: #fbbf24;
+}

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X 低粉爆赞选题捕手 · X Outlier Radar</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Brand Header -->
+    <header class="topbar glass">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">🎯</div>
+        <div>
+          <h1 class="brand-title">X 低粉爆赞选题捕手 <span class="brand-en">X Outlier Radar</span></h1>
+          <p class="brand-sub">零登录 · 零付费 Key · 市场用低粉高曝光替你先验真需求</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="status-pill" id="healthBadge">
+          <span class="dot"></span>
+          <span id="healthLabel">本地雷达在线</span>
+        </div>
+        <button type="button" class="btn btn-ghost" id="toggleConfigBtn">⚙️ 阈值设置</button>
+        <button type="button" class="btn btn-ghost" id="exportMdBtn">📋 复制 Markdown</button>
+        <a class="btn btn-ghost" href="/api/topics/export?format=json&download=1" download="x-outlier-topics.json">⬇️ 导出 JSON</a>
+      </div>
+    </header>
+
+    <!-- Collapsible Threshold Config Drawer -->
+    <section id="configDrawer" class="config-drawer glass hidden" aria-label="自定义判定阈值">
+      <div class="drawer-head">
+        <div>
+          <strong>低粉爆赞 &amp; 主页起爆阈值</strong>
+          <span class="muted">修改后实时生效，保存在本地 data/config.json</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" id="resetConfigBtn">恢复默认</button>
+      </div>
+      <div class="config-grid">
+        <label class="field">
+          <span>低粉上限（粉丝数 ≤）</span>
+          <input type="number" id="cfgMaxFollowers" min="100" step="100" />
+        </label>
+        <label class="field">
+          <span>爆赞曝光门槛（曝光 ≥）</span>
+          <input type="number" id="cfgMinViews" min="1000" step="5000" />
+        </label>
+        <label class="field">
+          <span>S级超级爆款线（曝光 ≥）</span>
+          <input type="number" id="cfgSuperViews" min="10000" step="50000" />
+        </label>
+        <label class="field">
+          <span>主页起爆倍率（≥ 平时几倍）</span>
+          <input type="number" id="cfgMinSpikeMultiple" min="2" step="1" />
+        </label>
+        <label class="field">
+          <span>主页起爆最低曝光（≥）</span>
+          <input type="number" id="cfgMinSpikeViews" min="1000" step="2000" />
+        </label>
+        <div class="field field-submit">
+          <button type="button" class="btn btn-primary" id="saveConfigBtn">保存阈值</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Strip -->
+    <section class="kpi-grid" aria-label="选题池概览">
+      <article class="kpi-card glass">
+        <span class="kpi-label">选题池总计</span>
+        <strong class="kpi-value" id="statTotal">0</strong>
+        <span class="kpi-hint">所有已收入候选</span>
+      </article>
+      <article class="kpi-card glass accent-amber">
+        <span class="kpi-label">🔥 低粉爆赞命中</span>
+        <strong class="kpi-value" id="statHits">0</strong>
+        <span class="kpi-hint" id="statTierBreakdown">S级 0 · A级 0 · B级 0</span>
+      </article>
+      <article class="kpi-card glass accent-cyan">
+        <span class="kpi-label">🎯 待实测选题</span>
+        <strong class="kpi-value" id="statPicked">0</strong>
+        <span class="kpi-hint">已标记准备动手</span>
+      </article>
+      <article class="kpi-card glass accent-violet">
+        <span class="kpi-label">🐴 黑马观察博主</span>
+        <strong class="kpi-value" id="statWatchlist">0</strong>
+        <span class="kpi-hint">支持一键批量巡检</span>
+      </article>
+    </section>
+
+    <!-- Primary Radar Dual Scanners -->
+    <section class="scanner-grid">
+      <!-- Scenario 1: Single Tweet Low-Follower Viral Check -->
+      <div class="panel glass">
+        <div class="panel-head">
+          <div>
+            <h2>🎯 场景一：单帖低粉爆赞检测</h2>
+            <p class="muted">刷「为你推荐」看到 3000 粉内爆 3 万/30 万播，贴链接一键算倍率并收进选题池</p>
+          </div>
+        </div>
+        <div class="input-row">
+          <input
+            type="text"
+            id="tweetUrlInput"
+            class="input"
+            placeholder="粘贴 X 推文链接（如 https://x.com/.../status/...）"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="button" class="btn btn-primary" id="checkTweetBtn">检测并入池</button>
+        </div>
+        <div class="inline-options">
+          <label class="checkbox-wrap">
+            <input type="checkbox" id="autoSaveTweetCheck" checked />
+            <span>检测后自动收入本地选题池</span>
+          </label>
+          <span class="muted">支持普通短推、长文 (X Article) 与连载帖</span>
+        </div>
+        <div id="tweetCheckResult" class="result-box hidden"></div>
+      </div>
+
+      <!-- Scenario 2: Profile Baseline Spike Scanner -->
+      <div class="panel glass">
+        <div class="panel-head">
+          <div>
+            <h2>🔍 场景二：博主主页异常起爆扫描</h2>
+            <p class="muted">自动过滤回复与异主转推，算出平时曝光中位数，揪出「平时几百 → 突然几万+」的黑马帖</p>
+          </div>
+        </div>
+        <div class="input-row">
+          <input
+            type="text"
+            id="profileHandleInput"
+            class="input"
+            placeholder="输入 @博主名 或主页链接（如 @dotey 或 @levelsio）"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="button" class="btn btn-amber" id="scanProfileBtn">🔍 扫主页爆款</button>
+        </div>
+        <div class="inline-options">
+          <span class="muted">快捷体验：</span>
+          <button type="button" class="chip-btn" data-quick-handle="swyx">@swyx</button>
+          <button type="button" class="chip-btn" data-quick-handle="dotey">@dotey</button>
+          <button type="button" class="chip-btn" data-quick-handle="karpathy">@karpathy</button>
+        </div>
+        <div id="profileScanEmptyHint" class="mini-tip">
+          输入任意公开 X 账号，3 秒算清 TA 平时发帖曝光基线与异常起爆爆款。
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Profile Scan Result Section -->
+    <section id="profileResultSection" class="panel glass hidden" aria-label="主页扫描结果">
+      <div class="profile-banner" id="profileBanner"></div>
+      <div id="profileHitsGrid" class="hits-grid"></div>
+      <details class="recent-details" id="profileRecentDetails">
+        <summary id="profileRecentSummary">查看近期原帖曝光基线对照</summary>
+        <div id="profileRecentTable" class="recent-table"></div>
+      </details>
+    </section>
+
+    <!-- Main Content Tabs: Topics Pool + Black-Horse Watchlist -->
+    <section class="workspace-grid">
+      <!-- Left: Topics Pool -->
+      <div class="panel glass topics-panel">
+        <div class="panel-head panel-head-wrap">
+          <div>
+            <h2>🔥 低粉爆赞选题池</h2>
+            <p class="muted">按 S / A / B 爆款级别自动排序，支持一键复制 Markdown 选题大纲</p>
+          </div>
+          <div class="filter-bar">
+            <div class="seg-group" id="topicFilters">
+              <button type="button" class="seg-btn is-active" data-filter="all">全部</button>
+              <button type="button" class="seg-btn" data-filter="outlier">🔥 仅爆款</button>
+              <button type="button" class="seg-btn" data-filter="s">S级</button>
+              <button type="button" class="seg-btn" data-filter="a">A级</button>
+              <button type="button" class="seg-btn" data-filter="b">B级</button>
+              <button type="button" class="seg-btn" data-filter="picked">待实测</button>
+            </div>
+            <input type="search" id="topicSearchInput" class="input input-sm" placeholder="搜索标题 / 博主…" />
+          </div>
+        </div>
+
+        <div id="topicsList" class="topics-list"></div>
+      </div>
+
+      <!-- Right: Black-Horse Watchlist -->
+      <aside class="panel glass watchlist-panel">
+        <div class="panel-head">
+          <div>
+            <h2>🐴 黑马观察池</h2>
+            <p class="muted">持续盯住低粉高潜博主</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-amber" id="scanAllWatchBtn">⚡ 一键批量巡检</button>
+        </div>
+
+        <div class="input-row input-row-tight">
+          <input
+            type="text"
+            id="watchHandleInput"
+            class="input input-sm"
+            placeholder="添加 @博主名…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="button" class="btn btn-sm btn-primary" id="addWatchBtn">+ 加入</button>
+        </div>
+
+        <div id="watchlistItems" class="watchlist-items"></div>
+      </aside>
+    </section>
+
+    <footer class="footer">
+      <span>X Outlier Radar · MIT Open Source by <strong>Hush-Ai (@Jinshen0716)</strong></span>
+      <span>严守 X 平台规则：仅基于 FxTwitter v2 公开只读数据，绝不模拟登录或自动互动</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

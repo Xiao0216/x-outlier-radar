@@ -1,0 +1,15 @@
+# Local runtime data & cache (NEVER commit)
+data/
+.cache/
+.env
+.env.*
+*.key
+*.pem
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
+
+# Dependencies (zero npm dependencies required)
+node_modules/
