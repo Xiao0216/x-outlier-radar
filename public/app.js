@@ -297,15 +297,23 @@ function renderProfileScan(data) {
   }
 
   const hits = data.hits || [];
+  const warningHtml = data.warning
+    ? `<div class="empty-box" style="grid-column: 1 / -1; border-color: rgba(245, 158, 11, 0.45);"><strong>⚠️ 上游降级提示</strong>${esc(data.warning)}</div>`
+    : '';
   if (!hits.length) {
-    dom.profileHitsGrid.innerHTML = `
+    dom.profileHitsGrid.innerHTML = data.timelineUnavailable
+      ? warningHtml
+      : `
+      ${warningHtml}
       <div class="empty-box" style="grid-column: 1 / -1;">
         <strong>近期 ${data.totalScanned || 0} 条原帖暂未触发爆款起爆阈值</strong>
         平时中位数曝光约 ${fmtCount(data.baselineViews)}播（已自动剔除 ${data.filteredNonOriginal || 0} 条回复/转推）。你可以展开下方原帖对照查看具体数据。
       </div>
     `;
   } else {
-    dom.profileHitsGrid.innerHTML = hits
+    dom.profileHitsGrid.innerHTML =
+      warningHtml +
+      hits
       .map((hit, idx) => {
         const o = hit.outlier || {};
         const tier = o.tier || 'B';

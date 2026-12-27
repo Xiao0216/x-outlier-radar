@@ -426,3 +426,80 @@ test('HTTP server routes, CORS allowlist, and CSRF 403 protection work end-to-en
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('FxTwitter 404/500 resilience: /media fallback, single-status fallback & friendly Chinese error', async () => {
+  clearFxCache();
+
+  // 1. /statuses 500 falls back to /media
+  const mediaScan = await scanProfileOutliers('@FunAIFinder', {
+    fetchImpl: async (url) => {
+      if (url.endsWith('/2/profile/FunAIFinder')) {
+        return makeJsonResponse({ code: 200, user: { screen_name: 'FunAIFinder', name: 'Breq', followers: 3848, statuses: 6695 } });
+      }
+      if (url.includes('/statuses')) return makeJsonResponse({ code: 500, results: [] }, 500);
+      if (url.includes('/articles')) return makeJsonResponse({ code: 200, results: [] });
+      if (url.includes('/media')) {
+        return makeJsonResponse({
+          code: 200,
+          results: [
+            { id: 'm1', text: '普通媒体1', views: 1000, likes: 5, bookmarks: 1, author: { screen_name: 'FunAIFinder', followers: 3848 } },
+            { id: 'm2', text: '普通媒体2', views: 1200, likes: 8, bookmarks: 2, author: { screen_name: 'FunAIFinder', followers: 3848 } },
+            { id: 'm3', text: '超级爆款媒体', views: 344000, likes: 2300, bookmarks: 177, author: { screen_name: 'FunAIFinder', followers: 3848 } },
+          ],
+        });
+      }
+      return makeJsonResponse({ code: 404, message: 'User not found' }, 404);
+    },
+    noDiskCache: true,
+    force: true,
+    minIntervalMs: 0,
+    retries: 0,
+  });
+  assert.equal(mediaScan.ok, true);
+  assert.equal(mediaScan.degradedSource, 'profile-media');
+  assert.equal(mediaScan.hitCount, 1);
+
+  // 2. Profile 404 with fallbackStatusUrl degrades to single-status check
+  clearFxCache();
+  const singleFallback = await scanProfileOutliers('@FunAIFinder', {
+    fallbackStatusUrl: 'https://x.com/FunAIFinder/status/2136780234888532042',
+    fetchImpl: async (url) => {
+      if (url.includes('/2/status/2136780234888532042')) {
+        return makeJsonResponse({
+          code: 200,
+          status: {
+            id: '2136780234888532042',
+            url: 'https://x.com/FunAIFinder/status/2136780234888532042',
+            text: '最近发现一种新的积德方式。打开 ChatGPT。',
+            views: 343922,
+            likes: 2318,
+            bookmarks: 177,
+            author: { screen_name: 'FunAIFinder', name: 'Breq', followers: 3848 },
+          },
+        });
+      }
+      return makeJsonResponse({ code: 404, message: 'User not found' }, 404);
+    },
+    noDiskCache: true,
+    force: true,
+    minIntervalMs: 0,
+    retries: 0,
+  });
+  assert.equal(singleFallback.ok, true);
+  assert.equal(singleFallback.degradedSource, 'single-status');
+  assert.equal(singleFallback.hitCount, 1);
+  assert.equal(singleFallback.profile.followers, 3848);
+
+  // 3. Pure 404 without fallback returns friendly Chinese message + rawError
+  clearFxCache();
+  const pure404 = await scanProfileOutliers('@NoSuchAccount404', {
+    fetchImpl: async () => makeJsonResponse({ code: 404, message: 'User not found' }, 404),
+    noDiskCache: true,
+    force: true,
+    minIntervalMs: 0,
+    retries: 0,
+  });
+  assert.equal(pure404.ok, false);
+  assert.match(pure404.error, /短暂波动|改名|私密/);
+  assert.match(pure404.rawError, /404/);
+});

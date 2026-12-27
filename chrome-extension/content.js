@@ -83,6 +83,21 @@
     }
   }
 
+  function detectAuthorHandleFromUrl(urlStr) {
+    const profileHandle = detectProfileHandleFromUrl(urlStr);
+    if (profileHandle) return profileHandle;
+    try {
+      const u = new URL(urlStr || window.location.href);
+      if (!/^(?:www\.|mobile\.)?(?:x|twitter)\.com$/i.test(u.hostname)) return '';
+      const m = u.pathname.match(/^\/([A-Za-z0-9_]{1,30})\/(?:status|statuses|articles?)\/[^/?#]+/i);
+      if (!m || !m[1]) return '';
+      if (RESERVED_PROFILE_PATHS.has(m[1].toLowerCase())) return '';
+      return m[1];
+    } catch (_err) {
+      return '';
+    }
+  }
+
   function parseCompactNumber(raw) {
     if (raw == null) return 0;
     const s = String(raw).replace(/,/g, '').trim();
@@ -402,6 +417,7 @@
     if (!wrap.isConnected) {
       actionBar.appendChild(wrap);
     }
+    actionBar.classList.add('xor-action-bar');
     actionBar.setAttribute(INJECTED_ATTR, '1');
     container.setAttribute(INJECTED_ATTR, '1');
   }
@@ -535,7 +551,8 @@
     if (message.type === 'OUTLIER_GET_PAGE_CONTEXT') {
       sendResponse({
         ok: true,
-        profileHandle: detectProfileHandleFromUrl(window.location.href),
+        profileHandle: detectAuthorHandleFromUrl(window.location.href),
+        activeTweetUrl: normalizeStatusUrl(window.location.href),
         url: window.location.href,
       });
       return false;

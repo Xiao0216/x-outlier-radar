@@ -1,10 +1,16 @@
 /* X 低粉爆赞捕手 (X Outlier Radar) — Native X Action Pills & Toast */
 
+.xor-action-bar {
+  flex-wrap: wrap !important;
+  row-gap: 6px;
+  overflow: visible !important;
+}
+
 .xor-btn-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-left: 6px;
+  gap: 4px;
+  margin-left: 4px;
   flex-shrink: 0;
 }
 

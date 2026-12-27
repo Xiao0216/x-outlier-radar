@@ -5,11 +5,45 @@ const API_BASE = 'http://127.0.0.1:4320';
 const state = {
   online: false,
   detectedHandle: '',
+  activeTweetUrl: '',
   lastScan: null,
   savedUrls: {},
   lastProcessedScanAt: 0,
   scanning: false,
 };
+
+const RESERVED_PROFILE_PATHS = new Set([
+  'home', 'explore', 'notifications', 'messages', 'search', 'i', 'settings',
+  'compose', 'bookmarks', 'lists', 'communities', 'premium', 'jobs', 'grok',
+  'tos', 'privacy', 'login', 'logout', 'signup', 'account', 'intent', 'share', 'hashtag',
+]);
+
+function parseHandleFromTabUrl(urlStr) {
+  try {
+    const u = new URL(urlStr || '');
+    if (!/^(?:www\.|mobile\.)?(?:x|twitter)\.com$/i.test(u.hostname)) return '';
+    const m = u.pathname.match(/^\/([A-Za-z0-9_]{1,30})(?:\/(with_replies|highlights|articles|media|likes|status|statuses|article)(?:\/[^/?#]+)?)?\/?$/i);
+    if (!m || !m[1]) return '';
+    if (RESERVED_PROFILE_PATHS.has(m[1].toLowerCase())) return '';
+    return m[1];
+  } catch {
+    return '';
+  }
+}
+
+function parseStatusUrlFromTabUrl(urlStr) {
+  try {
+    const u = new URL(urlStr || '');
+    if (!/^(?:www\.|mobile\.)?(?:x|twitter)\.com$/i.test(u.hostname)) return '';
+    const m = u.pathname.match(/^\/([A-Za-z0-9_]+)\/(status|statuses|article)\/(\d+)/i);
+    if (m) return `https://x.com/${m[1]}/status/${m[3]}`;
+    const iMatch = u.pathname.match(/^\/i\/(?:web\/)?(status|article)\/(\d+)/i);
+    if (iMatch) return `https://x.com/i/status/${iMatch[2]}`;
+    return '';
+  } catch {
+    return '';
+  }
+}
 
 const $ = (id) => document.getElementById(id);
 const dom = {
@@ -114,19 +148,32 @@ async function findActiveXTab() {
 }
 
 async function refreshPageContext() {
+  let handle = '';
+  let tweetUrl = '';
   try {
     const tab = await findActiveXTab();
-    if (!tab) return;
-    const resp = await chrome.tabs.sendMessage(tab.id, { type: 'OUTLIER_GET_PAGE_CONTEXT' });
-    const handle = (resp && resp.profileHandle) || '';
-    state.detectedHandle = handle;
-    if (handle) {
-      dom.detectedProfileHandle.textContent = `@${handle}`;
-      dom.detectedProfileBar.classList.remove('hidden');
-    } else {
-      dom.detectedProfileBar.classList.add('hidden');
+    if (tab && tab.url) {
+      handle = parseHandleFromTabUrl(tab.url);
+      tweetUrl = parseStatusUrlFromTabUrl(tab.url);
+    }
+    if ((!handle || !tweetUrl) && tab && tab.id) {
+      try {
+        const resp = await chrome.tabs.sendMessage(tab.id, { type: 'OUTLIER_GET_PAGE_CONTEXT' });
+        if (!handle && resp && resp.profileHandle) handle = resp.profileHandle;
+        if (!tweetUrl && resp && resp.activeTweetUrl) tweetUrl = resp.activeTweetUrl;
+      } catch {
+        // Stale or non-injected tab
+      }
     }
   } catch {
+    // Ignore tab query error
+  }
+  state.detectedHandle = handle;
+  state.activeTweetUrl = tweetUrl;
+  if (handle) {
+    dom.detectedProfileHandle.textContent = `@${handle}`;
+    dom.detectedProfileBar.classList.remove('hidden');
+  } else {
     dom.detectedProfileBar.classList.add('hidden');
   }
 }
@@ -254,6 +301,24 @@ function renderProfileResult(data) {
   summary.appendChild(grid);
   dom.profileResult.appendChild(summary);
 
+  if (data.warning) {
+    const warnBox = document.createElement('div');
+    warnBox.className = 'empty-state';
+    warnBox.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+    warnBox.style.marginBottom = '8px';
+    const warnText = document.createElement('div');
+    warnText.textContent = `⚠️ ${data.warning}`;
+    warnBox.appendChild(warnText);
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'btn btn-sm btn-subtle';
+    retryBtn.style.marginTop = '6px';
+    retryBtn.textContent = '🔄 重试完整扫主页';
+    retryBtn.addEventListener('click', () => scanProfile(handle, { force: true }));
+    warnBox.appendChild(retryBtn);
+    dom.profileResult.appendChild(warnBox);
+  }
+
   if (hits.length > 0) {
     const list = document.createElement('div');
     list.className = 'hit-list';
@@ -309,7 +374,7 @@ function renderProfileResult(data) {
       list.appendChild(card);
     }
     dom.profileResult.appendChild(list);
-  } else {
+  } else if (!data.timelineUnavailable) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     empty.textContent = `已扫近期 ${data.totalScanned || 0} 条原帖，平时曝光中位数约 ${fmtViews(data.baselineViews)}，暂未发现超过阈值的起爆帖。`;
@@ -339,7 +404,8 @@ function renderProfileResult(data) {
   }
 }
 
-async function scanProfile(overrideHandle) {
+async function scanProfile(overrideHandle, { force = false } = {}) {
+  await refreshPageContext();
   const raw = String(overrideHandle || dom.handleInput.value || state.detectedHandle || '').trim();
   if (!raw) {
     showError('请输入博主名', '输入 @博主名 或 x.com 主页链接后再点击「🔍 扫爆款」。');
@@ -355,10 +421,23 @@ async function scanProfile(overrideHandle) {
   dom.loadingBox.classList.remove('hidden');
 
   try {
-    const data = await api('POST', '/api/scan-profile', { handle: raw });
+    const payload = { handle: raw, ...(force ? { force: true } : {}) };
+    const cleanTarget = (parseHandleFromTabUrl(raw) || raw.replace(/^@+/, '').split(/[/?#\s]/)[0] || '').toLowerCase();
+    const activeUrlHandle = parseHandleFromTabUrl(state.activeTweetUrl).toLowerCase();
+    if (state.activeTweetUrl && (!cleanTarget || !activeUrlHandle || cleanTarget === activeUrlHandle)) {
+      payload.fallbackStatusUrl = state.activeTweetUrl;
+    }
+
+    const data = await api('POST', '/api/scan-profile', payload);
     renderHealth(true);
     renderProfileResult(data);
-    showToast(data.hitCount > 0 ? `🔥 命中 ${data.hitCount} 条起爆爆款！` : `平时曝光约 ${fmtViews(data.baselineViews)}`);
+    showToast(
+      data.hitCount > 0
+        ? `🔥 命中 ${data.hitCount} 条爆款！`
+        : data.warning
+          ? '已通过降级通道完成测算，稍后可重试'
+          : `平时曝光约 ${fmtViews(data.baselineViews)}`
+    );
   } catch (err) {
     const msg = String(err && err.message ? err.message : err);
     if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
@@ -384,16 +463,22 @@ async function checkCurrentTweet() {
       showToast('请先切换到 x.com 页面再测推文');
       return;
     }
-    const resp = await chrome.tabs.sendMessage(tab.id, { type: 'OUTLIER_GRAB_VISIBLE_TWEET' });
+    let resp = null;
+    try {
+      resp = await chrome.tabs.sendMessage(tab.id, { type: 'OUTLIER_GRAB_VISIBLE_TWEET' });
+    } catch {
+      resp = null;
+    }
     const payload = resp && resp.payload;
-    if (!payload || !payload.tweetUrl) {
-      showToast('未检测到当前页可见推文，请点推文旁的「🎯 选题」');
+    const tweetUrl = (payload && payload.tweetUrl) || parseStatusUrlFromTabUrl(tab.url || '') || '';
+    if (!tweetUrl) {
+      showToast('未检测到当前页可见推文，请刷新 X 页面或点推文旁的「🎯 选题」');
       return;
     }
     const data = await api('POST', '/api/outlier-check', {
-      url: payload.tweetUrl,
-      title: payload.domHint && payload.domHint.title,
-      domHint: payload.domHint,
+      url: tweetUrl,
+      title: payload && payload.domHint && payload.domHint.title,
+      domHint: payload && payload.domHint,
       autoSave: true,
       source: '侧边栏测推文',
     });

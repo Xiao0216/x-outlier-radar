@@ -325,10 +325,12 @@ export function createAppServer({
 
         const limit = Number.isFinite(Number(body.limit)) ? Math.max(5, Math.min(40, Number(body.limit))) : 20;
         const mergedConfig = { ...store.getConfig(), ...(body.config && typeof body.config === 'object' ? body.config : {}) };
+        const fallbackStatusUrl = String(body.fallbackStatusUrl || body.currentTweetUrl || body.tweetUrl || '').trim();
         const scanned = await scanProfileOutliers(handleInput, {
           limit,
           config: mergedConfig,
           force: Boolean(body.force),
+          ...(fallbackStatusUrl ? { fallbackStatusUrl } : {}),
           ...(fetchImpl ? { fetchImpl, minIntervalMs: 0 } : {}),
           noDiskCache,
         });
@@ -337,6 +339,7 @@ export function createAppServer({
           sendJson(res, 400, {
             ok: false,
             handle: scanned?.handle || parseHandleOrUrl(handleInput),
+            rawError: scanned?.rawError || undefined,
             error: scanned?.error || '未能读取该博主公开主页，请确认用户名正确',
           });
           return;
